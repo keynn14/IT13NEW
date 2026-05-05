@@ -148,14 +148,13 @@ namespace MauiApp2.Services
 
                 var query = @"
                     SELECT 
-                        ISNULL(SUM(debit_amount), 0) - ISNULL(SUM(credit_amount), 0) AS balance
-                    FROM tbl_general_ledger
-                    WHERE account_id = @account_id";
-
-                if (asOfDate.HasValue)
-                {
-                    query += " AND transaction_date <= @as_of_date";
-                }
+                        ISNULL(SUM(gl.debit_amount), 0) AS total_debit,
+                        ISNULL(SUM(gl.credit_amount), 0) AS total_credit,
+                        MAX(coa.account_type) AS account_type
+                    FROM tbl_chart_of_accounts coa
+                    LEFT JOIN tbl_general_ledger gl ON coa.account_id = gl.account_id 
+                        AND (@as_of_date IS NULL OR gl.transaction_date <= @as_of_date)
+                    WHERE coa.account_id = @account_id";
 
                 var command = new SqlCommand(query, connection);
                 command.Parameters.AddWithValue("@account_id", accountId);
@@ -164,9 +163,31 @@ namespace MauiApp2.Services
                 {
                     command.Parameters.AddWithValue("@as_of_date", asOfDate.Value);
                 }
+                else
+                {
+                    command.Parameters.AddWithValue("@as_of_date", DBNull.Value);
+                }
 
-                var result = await command.ExecuteScalarAsync();
-                return result != null && result != DBNull.Value ? Convert.ToDecimal(result) : 0;
+                using var reader = await command.ExecuteReaderAsync();
+                if (await reader.ReadAsync())
+                {
+                    decimal totalDebit = reader.GetDecimal(0);
+                    decimal totalCredit = reader.GetDecimal(1);
+                    string accountType = reader.IsDBNull(2) ? "" : reader.GetString(2);
+
+                    // Asset and Expense have normal Debit balance (Debit - Credit)
+                    // Liability, Equity, and Revenue have normal Credit balance (Credit - Debit)
+                    if (accountType == "Asset" || accountType == "Expense")
+                    {
+                        return totalDebit - totalCredit;
+                    }
+                    else
+                    {
+                        return totalCredit - totalDebit;
+                    }
+                }
+                
+                return 0;
             }
             catch (Exception ex)
             {

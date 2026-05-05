@@ -1,8 +1,9 @@
-﻿@using MauiApp2.Services
+@using MauiApp2.Services
 @using MauiApp2.Components
 
+@using MauiApp2.Models
 @inject IAuthService AuthService
-
+@inject ISubscriptionService SubscriptionService
 @inject NavigationManager Navigation
 
 @implements IDisposable
@@ -127,8 +128,8 @@
             </div>
         }
 
-        <!-- Reports - Only visible for Inventory Manager or Administrator -->
-        @if (CanAccessInventory())
+        <!-- Reports - Only visible if plan allows -->
+        @if (CanAccessReports())
         {
             <div class="nav-section">
                 <div class="nav-item nav-section-header @GetNavItemClass("/reports/sales-summary", "/reports/inventory", "/reports/purchase-order")" @onclick="ToggleReportsMenu">
@@ -195,7 +196,28 @@
         }
 
         <!-- System - Only visible for Administrator -->
-        @if (IsAdministrator())
+        @if (IsSystemOwner())
+        {
+            <div class="nav-section">
+                <div class="nav-item nav-section-header @GetNavItemClass("/revenue")" @onclick="ToggleSystemMenu">
+                    <span class="nav-icon"><i class="fas fa-cog"></i></span>
+                    <span class="nav-text">System Admin</span>
+                    <span class="nav-arrow">
+                        <i class="fas fa-chevron-down @(isSystemMenuOpen ? "open" : "")"></i>
+                    </span>
+                </div>
+                @if (isSystemMenuOpen)
+                {
+                    <div class="nav-submenu">
+                        <a href="/revenue" class="nav-subitem @GetNavItemClass("/revenue")">
+                            <span class="nav-subicon"><i class="fas fa-money-bill-wave"></i></span>
+                            <span class="nav-subtext">System Revenue</span>
+                        </a>
+                    </div>
+                }
+            </div>
+        }
+        else if (IsAdministrator())
         {
             <div class="nav-section">
                 <div class="nav-item nav-section-header @GetNavItemClass("/users", "/database-sync", "/auditlog")" @onclick="ToggleSystemMenu">
@@ -223,6 +245,15 @@
                     </div>
                 }
             </div>
+        }
+
+        <!-- Subscription Section for all Tenants/Users -->
+        @if (!IsSystemOwner())
+        {
+            <a href="/subscriptions" class="nav-item @GetNavItemClass("/subscriptions")">
+                <span class="nav-icon"><i class="fas fa-id-card"></i></span>
+                <span class="nav-text">My Subscription</span>
+            </a>
         }
     </nav>
 
@@ -295,25 +326,34 @@
     private bool isSystemMenuOpen = false;
 
     private string currentUri = string.Empty;
+    private string activePlan = "";
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
 
     {
-
-        // Set initial menu states based on current URI
-
         currentUri = Navigation.Uri;
+        
+        await LoadSubscriptionAsync();
 
         SetMenuStates();
 
-        // Debug: Log current role
-
         LogCurrentRole();
-
-        // Subscribe to location changes to keep menus open
 
         Navigation.LocationChanged += OnLocationChanged;
 
+    }
+    
+    private async Task LoadSubscriptionAsync()
+    {
+        if (IsSystemOwner()) return;
+        
+        int tenantId = AuthService.CurrentUserId > 0 ? AuthService.CurrentUserId : 1;
+        var subs = await SubscriptionService.GetTenantSubscriptionsAsync(tenantId);
+        var activeSubscription = subs.OrderByDescending(s => s.EndDate).FirstOrDefault(s => s.Status.Equals("Active", StringComparison.OrdinalIgnoreCase));
+        if (activeSubscription != null)
+        {
+            activePlan = activeSubscription.PlanName;
+        }
     }
 
     protected override void OnAfterRender(bool firstRender)
@@ -416,10 +456,10 @@
             }
         }
 
-        // Keep System menu open if on users, database-sync, or auditlog pages
+        // Keep System menu open if on users, database-sync, auditlog, or revenue pages
         if (IsAdministrator())
         {
-            if (currentUri.Contains("/users") || currentUri.Contains("/database-sync") || currentUri.Contains("/auditlog"))
+            if (currentUri.Contains("/users") || currentUri.Contains("/database-sync") || currentUri.Contains("/auditlog") || currentUri.Contains("/revenue"))
             {
                 isSystemMenuOpen = true;
             }
@@ -435,34 +475,29 @@
 
     {
 
-        if (AuthService == null)
-
-        {
-
-            Console.WriteLine("[Sidebar] AuthService is null");
-
-            return false;
-
-        }
-
-        // Get user's role name from database and trim whitespace
+        if (IsSystemOwner()) return true;
+        if (AuthService == null) return false;
 
         string userRole = (AuthService.CurrentUserRoleName ?? "").Trim();
-
-        // Debug logging
-
-        Console.WriteLine($"[Sidebar] Checking role access. User Role: '{userRole}'");
-
-        // Check against exact role names (case-insensitive, trimmed)
-
-        bool canAccess = userRole.Equals("Inventory Manager", StringComparison.OrdinalIgnoreCase) ||
-
+        bool hasRole = userRole.Equals("Inventory Manager", StringComparison.OrdinalIgnoreCase) ||
                          userRole.Equals("Administrator", StringComparison.OrdinalIgnoreCase);
 
-        Console.WriteLine($"[Sidebar] Can Access Inventory: {canAccess}");
+        bool hasPlan = activePlan == "Premium" || activePlan == "Exclusive";
+        return hasRole && hasPlan;
 
-        return canAccess;
+    }
 
+    private bool CanAccessReports()
+    {
+        if (IsSystemOwner()) return true;
+        if (AuthService == null) return false;
+
+        string userRole = (AuthService.CurrentUserRoleName ?? "").Trim();
+        bool hasRole = userRole.Equals("Inventory Manager", StringComparison.OrdinalIgnoreCase) ||
+                         userRole.Equals("Administrator", StringComparison.OrdinalIgnoreCase);
+
+        bool hasPlan = activePlan == "Premium" || activePlan == "Exclusive";
+        return hasRole && hasPlan;
     }
 
     private string GetDisplayName()
@@ -556,11 +591,22 @@
         isSystemMenuOpen = !isSystemMenuOpen;
     }
 
+    private bool IsSystemOwner()
+    {
+        if (AuthService == null) return false;
+        bool isUserAdmin = (AuthService.CurrentUser ?? "").Equals("admin", StringComparison.OrdinalIgnoreCase);
+        bool isEmailAdmin = (AuthService.CurrentUserEmail ?? "").Equals("admin123@gmail.com", StringComparison.OrdinalIgnoreCase);
+        bool isUserEmailAdmin = (AuthService.CurrentUser ?? "").Equals("admin123@gmail.com", StringComparison.OrdinalIgnoreCase);
+        return isUserAdmin || isEmailAdmin || isUserEmailAdmin;
+    }
+
     // Check if user is Administrator
     private bool IsAdministrator()
     {
         if (AuthService == null)
             return false;
+            
+        if (IsSystemOwner()) return true;
 
         string userRole = (AuthService.CurrentUserRoleName ?? "").Trim();
         return userRole.Equals("Administrator", StringComparison.OrdinalIgnoreCase);
@@ -580,12 +626,14 @@
     // Only Cashier and Administrator can access (Inventory Manager excluded for separation of duties)
     private bool CanAccessSales()
     {
-        if (AuthService == null)
-            return false;
+        if (IsSystemOwner()) return true;
+        if (AuthService == null) return false;
 
         string userRole = (AuthService.CurrentUserRoleName ?? "").Trim();
-        return userRole.Equals("Cashier", StringComparison.OrdinalIgnoreCase) ||
+        bool hasRole = userRole.Equals("Cashier", StringComparison.OrdinalIgnoreCase) ||
                userRole.Equals("Administrator", StringComparison.OrdinalIgnoreCase);
+               
+        return hasRole && !string.IsNullOrEmpty(activePlan);
     }
 
     // Check if user can access accounting
@@ -594,20 +642,15 @@
 
     {
 
-        if (AuthService == null)
-
-        {
-
-            return false;
-
-        }
+        if (IsSystemOwner()) return true;
+        if (AuthService == null) return false;
 
         string userRole = (AuthService.CurrentUserRoleName ?? "").Trim();
-        bool canAccess = userRole.Equals("Accountant", StringComparison.OrdinalIgnoreCase) ||
-
+        bool hasRole = userRole.Equals("Accountant", StringComparison.OrdinalIgnoreCase) ||
                          userRole.Equals("Administrator", StringComparison.OrdinalIgnoreCase);
 
-        return canAccess;
+        bool hasPlan = activePlan == "Exclusive";
+        return hasRole && hasPlan;
 
     }
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Threading.Tasks;
 using Microsoft.Data.SqlClient;
 using MauiApp2.Models;
@@ -16,6 +16,7 @@ namespace MauiApp2.Services
         string CurrentUser { get; }
         int CurrentUserId { get; }
         string CurrentUserName { get; }
+        string CurrentUserEmail { get; }
         int CurrentUserRoleId { get; }
         string CurrentUserRoleName { get; }
     }
@@ -33,6 +34,7 @@ namespace MauiApp2.Services
         public string CurrentUser { get; private set; } = string.Empty;
         public int CurrentUserId { get; private set; }
         public string CurrentUserName { get; private set; } = string.Empty;
+        public string CurrentUserEmail { get; private set; } = string.Empty;
         public int CurrentUserRoleId { get; private set; }
         public string CurrentUserRoleName { get; private set; } = string.Empty;
 
@@ -81,6 +83,7 @@ namespace MauiApp2.Services
                         CurrentUser = username.Trim();
                         CurrentUserId = userId;
                         CurrentUserName = fullName;
+                        CurrentUserEmail = dbEmail;
                         CurrentUserRoleId = roleId;
                         CurrentUserRoleName = roleName;
                         

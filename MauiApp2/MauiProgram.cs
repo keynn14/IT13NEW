@@ -1,4 +1,4 @@
-﻿using MauiApp2;
+using MauiApp2;
 using MauiApp2.Services;
 // ... other using statements
 
@@ -17,6 +17,7 @@ public static class MauiProgram
         builder.Services.AddMauiBlazorWebView();
 
         // Register AuthService and AuditLogService
+        builder.Services.AddSingleton<ITenantProvider, TenantProvider>();
         builder.Services.AddSingleton<IAuthService, AuthService>();
         builder.Services.AddScoped<IAuditLogService, AuditLogService>();
         
@@ -35,6 +36,7 @@ public static class MauiProgram
         builder.Services.AddScoped<ISalesOrderService, SalesOrderService>();
         builder.Services.AddScoped<IReportService, ReportService>();
         builder.Services.AddScoped<IDatabaseSyncService, DatabaseSyncService>();
+        builder.Services.AddScoped<ISubscriptionService, SubscriptionService>();
         
         // Offline Mode & Sync Services
         builder.Services.AddSingleton<IConnectivityService, ConnectivityService>();

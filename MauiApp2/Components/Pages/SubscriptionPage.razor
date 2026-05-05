@@ -1,0 +1,242 @@
+@page "/subscriptions"
+@layout MainLayout
+@using MauiApp2.Services
+@using MauiApp2.Models
+@inject ISubscriptionService SubscriptionService
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+
+<link href="css/Dashboard.css" rel="stylesheet" />
+<style>
+    .subscription-container {
+        padding: 2rem;
+        max-width: 1200px;
+        margin: 0 auto;
+    }
+    .pricing-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 2rem;
+        margin-top: 2rem;
+    }
+    .pricing-card {
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        padding: 2rem;
+        text-align: center;
+        border: 2px solid transparent;
+        transition: transform 0.3s ease;
+    }
+    .pricing-card:hover {
+        transform: translateY(-5px);
+    }
+    .pricing-card.active-plan {
+        border-color: #3b82f6;
+        box-shadow: 0 4px 20px rgba(59,130,246,0.2);
+    }
+    .plan-name {
+        font-size: 1.5rem;
+        font-weight: bold;
+        color: #1e293b;
+        margin-bottom: 1rem;
+    }
+    .plan-price {
+        font-size: 2.5rem;
+        font-weight: bold;
+        color: #3b82f6;
+        margin-bottom: 0.5rem;
+    }
+    .plan-duration {
+        color: #64748b;
+        margin-bottom: 1.5rem;
+    }
+    .plan-features {
+        list-style: none;
+        padding: 0;
+        margin-bottom: 2rem;
+        text-align: left;
+    }
+    .plan-features li {
+        margin-bottom: 0.75rem;
+        color: #475569;
+        display: flex;
+        align-items: center;
+    }
+    .plan-features i {
+        color: #10b981;
+        margin-right: 0.5rem;
+    }
+    .btn-subscribe {
+        background: #3b82f6;
+        color: white;
+        border: none;
+        padding: 0.75rem 2rem;
+        border-radius: 8px;
+        font-weight: bold;
+        cursor: pointer;
+        width: 100%;
+        transition: background 0.3s;
+    }
+    .btn-subscribe:hover {
+        background: #2563eb;
+    }
+    .btn-subscribe:disabled {
+        background: #94a3b8;
+        cursor: not-allowed;
+    }
+    .active-badge {
+        background: #d1fae5;
+        color: #065f46;
+        padding: 0.25rem 1rem;
+        border-radius: 20px;
+        font-size: 0.875rem;
+        font-weight: bold;
+        display: inline-block;
+        margin-bottom: 1rem;
+    }
+</style>
+
+<div class="dashboard-wrapper">
+    <Sidebar />
+    <main class="main-content">
+        <div class="content-header">
+            <h1>Subscription Plans</h1>
+        </div>
+
+        <div class="subscription-container">
+            @if (isLoading)
+            {
+                <p>Loading plans...</p>
+            }
+            else
+            {
+                <div class="pricing-grid">
+                    <!-- Basic Plan -->
+                    <div class="pricing-card @(activePlanName == "Basic" ? "active-plan" : "")">
+                        @if (activePlanName == "Basic")
+                        {
+                            <span class="active-badge">Current Plan</span>
+                        }
+                        <div class="plan-name">Basic</div>
+                        <div class="plan-price">₱1,500</div>
+                        <div class="plan-duration">per month</div>
+                        <ul class="plan-features">
+                            <li><i class="fas fa-check"></i> Dashboard Access</li>
+                            <li><i class="fas fa-check"></i> Sales & Transactions</li>
+                            <li><i class="fas fa-check"></i> Customer Management</li>
+                            <li><i class="fas fa-times" style="color: #ef4444;"></i> No Inventory Management</li>
+                            <li><i class="fas fa-times" style="color: #ef4444;"></i> No Accounting</li>
+                        </ul>
+                        <button class="btn-subscribe" disabled="@(activePlanName == "Basic")" @onclick='() => Subscribe("Basic", 1500)'>
+                            @(activePlanName == "Basic" ? "Active" : "Subscribe")
+                        </button>
+                    </div>
+
+                    <!-- Premium Plan -->
+                    <div class="pricing-card @(activePlanName == "Premium" ? "active-plan" : "")">
+                        @if (activePlanName == "Premium")
+                        {
+                            <span class="active-badge">Current Plan</span>
+                        }
+                        <div class="plan-name">Premium</div>
+                        <div class="plan-price">₱3,500</div>
+                        <div class="plan-duration">per month</div>
+                        <ul class="plan-features">
+                            <li><i class="fas fa-check"></i> Everything in Basic</li>
+                            <li><i class="fas fa-check"></i> Inventory Management</li>
+                            <li><i class="fas fa-check"></i> Stock Operations</li>
+                            <li><i class="fas fa-check"></i> Advanced Reports</li>
+                            <li><i class="fas fa-times" style="color: #ef4444;"></i> No Accounting</li>
+                        </ul>
+                        <button class="btn-subscribe" disabled="@(activePlanName == "Premium")" @onclick='() => Subscribe("Premium", 3500)'>
+                            @(activePlanName == "Premium" ? "Active" : "Subscribe")
+                        </button>
+                    </div>
+
+                    <!-- Exclusive Plan -->
+                    <div class="pricing-card @(activePlanName == "Exclusive" ? "active-plan" : "")">
+                        @if (activePlanName == "Exclusive")
+                        {
+                            <span class="active-badge">Current Plan</span>
+                        }
+                        <div class="plan-name">Exclusive</div>
+                        <div class="plan-price">₱6,000</div>
+                        <div class="plan-duration">per month</div>
+                        <ul class="plan-features">
+                            <li><i class="fas fa-check"></i> Everything in Premium</li>
+                            <li><i class="fas fa-check"></i> Full Accounting Suite</li>
+                            <li><i class="fas fa-check"></i> General Ledger</li>
+                            <li><i class="fas fa-check"></i> Accounts Payable</li>
+                            <li><i class="fas fa-check"></i> Premium Support</li>
+                        </ul>
+                        <button class="btn-subscribe" disabled="@(activePlanName == "Exclusive")" @onclick='() => Subscribe("Exclusive", 6000)'>
+                            @(activePlanName == "Exclusive" ? "Active" : "Subscribe")
+                        </button>
+                    </div>
+                </div>
+            }
+        </div>
+    </main>
+</div>
+
+@code {
+    private List<Subscription> subscriptions;
+    private string activePlanName = "";
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSubscription();
+    }
+
+    private async Task LoadSubscription()
+    {
+        isLoading = true;
+        await SubscriptionService.InitializeTableAsync();
+        
+        int tenantId = AuthService.CurrentUserId > 0 ? AuthService.CurrentUserId : 1;
+        subscriptions = await SubscriptionService.GetTenantSubscriptionsAsync(tenantId);
+        
+        var activeSub = subscriptions.OrderByDescending(s => s.EndDate).FirstOrDefault(s => s.Status.Equals("Active", StringComparison.OrdinalIgnoreCase));
+        if (activeSub != null)
+        {
+            activePlanName = activeSub.PlanName;
+        }
+        else
+        {
+            activePlanName = "";
+        }
+        
+        isLoading = false;
+        StateHasChanged();
+    }
+
+    private async Task Subscribe(string planName, decimal amount)
+    {
+        int tenantId = AuthService.CurrentUserId > 0 ? AuthService.CurrentUserId : 1;
+        
+        // Mark existing subscriptions as Expired or Cancelled
+        foreach(var sub in subscriptions.Where(s => s.Status == "Active"))
+        {
+            // Just logically ignoring old ones for now, assuming new one overrides
+        }
+
+        var newSub = new Subscription
+        {
+            TenantId = tenantId,
+            TenantName = string.IsNullOrWhiteSpace(AuthService.CurrentUserName) ? "Tenant " + tenantId : AuthService.CurrentUserName,
+            PlanName = planName,
+            Amount = amount,
+            StartDate = DateTime.Now,
+            EndDate = DateTime.Now.AddDays(30),
+            Status = "Active",
+            PaymentDate = DateTime.Now
+        };
+        
+        await SubscriptionService.AddSubscriptionAsync(newSub);
+        
+        // Reload page to reflect changes
+        Navigation.NavigateTo("/subscriptions", forceLoad: true);
+    }
+}

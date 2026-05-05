@@ -1,4 +1,4 @@
-﻿@page "/"
+@page "/"
 @page "/login"
 
 @using MauiApp2.Services
@@ -191,7 +191,19 @@
             if (result)
             {
                 Console.WriteLine($"Login successful for user: {username}");
-                Navigation.NavigateTo("/dashboard");
+                
+                bool isUserAdmin = (AuthService.CurrentUser ?? "").Equals("admin", StringComparison.OrdinalIgnoreCase);
+                bool isEmailAdmin = (AuthService.CurrentUserEmail ?? "").Equals("admin123@gmail.com", StringComparison.OrdinalIgnoreCase);
+                bool isUserEmailAdmin = (AuthService.CurrentUser ?? "").Equals("admin123@gmail.com", StringComparison.OrdinalIgnoreCase);
+                
+                if (isUserAdmin || isEmailAdmin || isUserEmailAdmin)
+                {
+                    Navigation.NavigateTo("/revenue");
+                }
+                else
+                {
+                    Navigation.NavigateTo("/dashboard");
+                }
             }
             else
             {

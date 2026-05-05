@@ -1,0 +1,134 @@
+@page "/revenue"
+@layout MainLayout
+@using MauiApp2.Services
+@using MauiApp2.Models
+@inject ISubscriptionService SubscriptionService
+
+<link href="css/Dashboard.css" rel="stylesheet" />
+<style>
+    .revenue-container {
+        padding: 2rem;
+        max-width: 1200px;
+        margin: 0 auto;
+    }
+    .revenue-summary {
+        display: flex;
+        gap: 2rem;
+        margin-bottom: 2rem;
+    }
+    .revenue-card {
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        padding: 2rem;
+        flex: 1;
+        text-align: center;
+    }
+    .revenue-amount {
+        font-size: 3rem;
+        font-weight: bold;
+        color: #10b981;
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        background: white;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    th, td {
+        padding: 1rem;
+        text-align: left;
+        border-bottom: 1px solid #eee;
+    }
+    th {
+        background: #f8fafc;
+        font-weight: 600;
+    }
+    .status-badge {
+        padding: 0.25rem 0.75rem;
+        border-radius: 20px;
+        font-size: 0.875rem;
+        font-weight: bold;
+    }
+    .status-active { background: #d1fae5; color: #065f46; }
+    .status-expired { background: #fee2e2; color: #991b1b; }
+</style>
+
+<div class="dashboard-wrapper">
+    <Sidebar />
+    <main class="main-content">
+        <div class="content-header">
+            <h1>System Revenue Dashboard</h1>
+        </div>
+
+        <div class="revenue-container">
+            <div class="revenue-summary">
+                <div class="revenue-card">
+                    <h3>Total System Revenue</h3>
+                    <div class="revenue-amount">₱@totalRevenue.ToString("N2")</div>
+                </div>
+                <div class="revenue-card">
+                    <h3>Active Tenants</h3>
+                    <div class="revenue-amount" style="color:#3b82f6;">@activeTenantsCount</div>
+                </div>
+            </div>
+
+            <div class="revenue-card" style="text-align: left;">
+                <h3 style="margin-bottom: 1rem;">Tenant Subscriptions</h3>
+                @if (subscriptions == null)
+                {
+                    <p>Loading...</p>
+                }
+                else if (!subscriptions.Any())
+                {
+                    <p>No subscriptions found.</p>
+                }
+                else
+                {
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Tenant Name</th>
+                                <th>Plan</th>
+                                <th>Amount</th>
+                                <th>Start Date</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var sub in subscriptions)
+                            {
+                                <tr>
+                                    <td>@sub.TenantName</td>
+                                    <td>@sub.PlanName</td>
+                                    <td>₱@sub.Amount.ToString("N2")</td>
+                                    <td>@sub.StartDate.ToString("MMM dd, yyyy")</td>
+                                    <td>
+                                        <span class="status-badge @(sub.Status.ToLower() == "active" ? "status-active" : "status-expired")">
+                                            @sub.Status
+                                        </span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+    </main>
+</div>
+
+@code {
+    private List<Subscription> subscriptions;
+    private decimal totalRevenue = 0;
+    private int activeTenantsCount = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await SubscriptionService.InitializeTableAsync();
+        
+        subscriptions = await SubscriptionService.GetAllSubscriptionsAsync();
+        totalRevenue = await SubscriptionService.GetTotalRevenueAsync();
+        activeTenantsCount = subscriptions?.Count(s => s.Status.Equals("Active", StringComparison.OrdinalIgnoreCase)) ?? 0;
+    }
+}
